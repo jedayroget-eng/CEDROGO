@@ -46,7 +46,7 @@ li{margin:6px 0}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $=id=>document.getElementById(id), MIN=5;
-const T={"Mototáxi":[1.5,.9,.1],"Carro":[3,1.4,.2],"Táxi":null,"Frete":null};
+const T={"Mototáxi":1.5,"Carro":2,"Táxi":null,"Frete":null};
 const F={"Moto":[8,1.2,.1],"Carro":[15,1.8,.3],"Picape":[20,2.5,.4],"Caminhão":[50,4,.6]};
 let cat="Mototáxi",pts=[],marks=[],line,map;
 for(const k in F){$('frete').add(new Option('Frete de '+k.toLowerCase(),k));$('veic').add(new Option(k,k))}
@@ -58,7 +58,8 @@ function calc(){
  $('msg').textContent='';
  if(!full()){$('price').textContent='R$ --';$('info').textContent='';return}
  const t=cat==='Frete'?F[$('frete').value]:T[cat];
- $('price').textContent=t?Math.max(MIN,t[0]+t[1]*km+t[2]*min).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Tarifa a definir';
+ const v=!t?0:cat==='Frete'?Math.max(MIN,t[0]+t[1]*km+t[2]*min):MIN+Math.max(0,km-3)*t;
+ $('price').textContent=t?v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Tarifa a definir';
  $('info').textContent=`Estimativa: ${km.toFixed(1).replace('.',',')} km, ${Math.ceil(min)} min`+(t?'':' (táxi segue a tabela da prefeitura)');
 }
 const dist=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])*r/2),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371};
