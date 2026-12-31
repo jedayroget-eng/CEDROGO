@@ -1,0 +1,98 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CedroGo</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f4f5f7;color:#16181d}
+header{background:#111;color:#ffd21f;padding:14px;font-weight:800;font-size:20px}
+nav{display:flex}nav button{flex:1;border:0;padding:12px;background:#ddd;font:inherit}nav .on{background:#ffd21f;font-weight:700}
+#map{height:45vh;background:#e3e6e8}section{padding:14px;max-width:560px;margin:auto}
+.cats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.cats button{padding:10px 2px;border:2px solid #ddd;border-radius:10px;background:#fff;font:inherit;font-size:13px}
+.cats .on{border-color:#111;background:#ffd21f}
+select,input,.go{width:100%;padding:12px;margin-top:8px;border-radius:10px;border:1px solid #ccc;font:inherit}
+.go{background:#111;color:#fff;border:0;font-weight:700}.price{font-size:32px;font-weight:800;margin:10px 0 0}.hint{color:#666;font-size:13px}[hidden]{display:none!important}
+.sug{list-style:none;margin:0;padding:0;background:#fff;border-radius:10px}.sug li{margin:0;padding:11px;border-bottom:1px solid #eee}
+li{margin:6px 0}
+</style></head><body>
+<header>CedroGo</header>
+<nav><button id="tP" class="on">Pedir</button><button id="tC">Quero me cadastrar</button></nav>
+<div id="pedir">
+<section>
+<input id="q0" placeholder="Local de partida" autocomplete="off"><ul class="sug" id="s0"></ul>
+<button class="go" id="gps" type="button" style="background:#555">Usar minha localização</button>
+<input id="q1" placeholder="Para onde você vai?" autocomplete="off"><ul class="sug" id="s1"></ul>
+<p class="hint" id="hint">Digite o endereço ou toque no mapa.</p>
+</section>
+<div id="map"></div>
+<section>
+<div class="cats" id="cats"></div>
+<select id="frete" hidden></select>
+<div class="price" id="price">R$ --</div><div class="hint" id="info"></div>
+<select id="pay"><option>Pix</option><option>Dinheiro</option></select>
+<button class="go" id="ask">Pedir agora</button>
+<button class="go" id="reset" style="background:#777">Limpar trajeto</button>
+<p id="msg" role="status"></p>
+</section></div>
+<section id="cad" hidden>
+<form id="form">
+<input id="nome" placeholder="Seu nome" required>
+<input id="fone" type="tel" placeholder="WhatsApp com DDD" required>
+<select id="tipo"><option>Carro</option><option>Mototáxi</option><option>Táxi</option><option>Frete</option></select>
+<select id="veic" hidden></select>
+<input id="placa" placeholder="Placa" required>
+<button class="go">Cadastrar</button>
+</form>
+<p class="hint">Protótipo: os cadastros ficam salvos só neste aparelho.</p>
+<ul id="lista"></ul>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), MIN=5;
+const T={"Mototáxi":[1.5,.9,.1],"Carro":[3,1.4,.2],"Táxi":null,"Frete":null};
+const F={"Moto":[8,1.2,.1],"Carro":[15,1.8,.3],"Picape":[20,2.5,.4],"Caminhão":[50,4,.6]};
+let cat="Mototáxi",pts=[],marks=[],line,map;
+for(const k in F){$('frete').add(new Option('Frete de '+k.toLowerCase(),k));$('veic').add(new Option(k,k))}
+for(const k in T){const b=document.createElement('button');b.textContent=k;b.className=k===cat?'on':'';b.onclick=()=>{cat=k;[...$('cats').children].forEach(x=>x.classList.toggle('on',x===b));$('frete').hidden=k!=='Frete';calc()};$('cats').appendChild(b)}
+$('frete').onchange=calc;
+let km=0,min=0,seq=0;
+const full=()=>pts[0]&&pts[1];
+function calc(){
+ $('msg').textContent='';
+ if(!full()){$('price').textContent='R$ --';$('info').textContent='';return}
+ const t=cat==='Frete'?F[$('frete').value]:T[cat];
+ $('price').textContent=t?Math.max(MIN,t[0]+t[1]*km+t[2]*min).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Tarifa a definir';
+ $('info').textContent=`Estimativa: ${km.toFixed(1).replace('.',',')} km, ${Math.ceil(min)} min`+(t?'':' (táxi segue a tabela da prefeitura)');
+}
+const dist=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])*r/2),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371};
+function draw(line_){if(!map)return;line&&line.remove();line=L.polyline(line_,{color:'#111',weight:4}).addTo(map);map.fitBounds(line.getBounds(),{padding:[30,30]})}
+async function route(){
+ const n=++seq;line&&line.remove();
+ if(!full()){calc();return}
+ km=dist(pts[0],pts[1])*1.3;min=km*2;draw(pts);calc();
+ try{const [a,b]=pts,j=await(await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`)).json();
+  if(n!==seq)return;const r=j.routes[0];km=r.distance/1000;min=r.duration/60;draw(r.geometry.coordinates.map(c=>[c[1],c[0]]));calc()}catch(e){}
+}
+function setPoint(i,ll,label){
+ pts[i]=ll;$('q'+i).value=label;$('s'+i).replaceChildren();marks[i]&&marks[i].remove();
+ if(map){marks[i]=L.marker(ll).addTo(map).bindTooltip(i?'Chegada':'Partida',{permanent:true});if(!full())map.setView(ll,16)}
+ route();
+}
+function drop(i){pts[i]=null;marks[i]&&marks[i].remove();route()}
+[0,1].forEach(i=>{let wait,last=0;$('q'+i).oninput=()=>{clearTimeout(wait);if(pts[i])drop(i);const q=$('q'+i).value.trim(),n=++last;$('s'+i).replaceChildren();if(q.length<3)return;
+ wait=setTimeout(async()=>{try{const j=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=-6.6069&lon=-39.0619&limit=5`)).json();
+  if(n!==last)return;$('s'+i).replaceChildren(...j.features.map(f=>{const p=f.properties,t=[p.name||p.street,p.housenumber,p.district,p.city,p.state].filter(Boolean).join(', '),li=document.createElement('li');li.textContent=t;li.onclick=()=>{const c=f.geometry.coordinates;setPoint(i,[c[1],c[0]],t)};return li}));
+  if(!j.features.length)$('hint').textContent='Endereço não encontrado. Toque no mapa.'}catch(e){$('hint').textContent='Busca indisponível. Verifique a internet.'}},450)}});
+$('gps').onclick=()=>{if(!navigator.geolocation){$('hint').textContent='Localização indisponível.';return}navigator.geolocation.getCurrentPosition(p=>setPoint(0,[p.coords.latitude,p.coords.longitude],'Minha localização'),()=>$('hint').textContent='Não consegui sua localização. Digite a partida.')};
+if(window.L){
+ map=L.map('map').setView([-6.6069,-39.0619],14);
+ L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap © CARTO'}).on('tileerror',()=>$('hint').textContent='O mapa não carregou aqui. Abra o arquivo no Chrome com internet.').addTo(map);
+ map.on('click',e=>{const i=pts[0]?1:0;if(i&&pts[1])return;setPoint(i,[e.latlng.lat,e.latlng.lng],'Ponto marcado no mapa')});
+}else $('hint').textContent='O mapa não carregou. Verifique a internet.';
+$('reset').onclick=()=>{[0,1].forEach(i=>{$('q'+i).value='';$('s'+i).replaceChildren();drop(i)});$('hint').textContent='Digite o endereço ou toque no mapa.';map&&map.setView([-6.6069,-39.0619],14)};
+$('ask').onclick=()=>$('msg').textContent=!full()?'Marque a partida e o destino.':`Simulação: pedido de ${cat} registrado, pagamento em ${$('pay').value}. Nenhum motorista é chamado ainda.`;
+function tab(c){$('pedir').hidden=c;$('cad').hidden=!c;$('tC').className=c?'on':'';$('tP').className=c?'':'on';if(!c&&map)map.invalidateSize()}
+$('tP').onclick=()=>tab(false);$('tC').onclick=()=>tab(true);
+$('tipo').onchange=()=>$('veic').hidden=$('tipo').value!=='Frete';
+let regs=[];try{regs=JSON.parse(localStorage.getItem('cedrogo'))||[]}catch(e){}
+function show(){$('lista').replaceChildren(...regs.map(r=>{const li=document.createElement('li');li.textContent=r;return li}))}
+$('form').onsubmit=e=>{e.preventDefault();const t=$('tipo').value;regs.push(`${$('nome').value} · ${t}${t==='Frete'?' de '+$('veic').value.toLowerCase():''} · ${$('placa').value.toUpperCase()} · ${$('fone').value}`);try{localStorage.setItem('cedrogo',JSON.stringify(regs))}catch(x){}e.target.reset();$('veic').hidden=true;show()};
+show();
+</script></body></html>
