@@ -76,10 +76,19 @@ function setPoint(i,ll,label){
  route();
 }
 function drop(i){pts[i]=null;marks[i]&&marks[i].remove();route()}
+function backup(i,q){
+ const li=document.createElement('li');li.textContent=`🔎 Buscar "${q}"`;$('s'+i).replaceChildren(li);
+ li.onclick=async()=>{li.onclick=null;li.textContent='Buscando...';try{
+  const j=await(await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&viewbox=-39.2,-6.45,-38.9,-6.75&q=${encodeURIComponent(q)}`)).json();
+  if($('q'+i).value.trim()!==q)return;
+  $('s'+i).replaceChildren(...j.map(r=>{const x=document.createElement('li');x.textContent=r.display_name;x.onclick=()=>setPoint(i,[+r.lat,+r.lon],r.display_name);return x}));
+  if(!j.length)$('hint').textContent='Endereço não encontrado. Toque no mapa.'
+ }catch(e){$('s'+i).replaceChildren();$('hint').textContent='Busca indisponível. Toque no mapa.'}};
+}
 [0,1].forEach(i=>{let wait,last=0;$('q'+i).oninput=()=>{clearTimeout(wait);if(pts[i])drop(i);const q=$('q'+i).value.trim(),n=++last;$('s'+i).replaceChildren();if(q.length<3)return;
  wait=setTimeout(async()=>{try{const j=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=-6.6069&lon=-39.0619&limit=5`)).json();
   if(n!==last)return;$('s'+i).replaceChildren(...j.features.map(f=>{const p=f.properties,t=[p.name||p.street,p.housenumber,p.district,p.city,p.state].filter(Boolean).join(', '),li=document.createElement('li');li.textContent=t;li.onclick=()=>{const c=f.geometry.coordinates;setPoint(i,[c[1],c[0]],t)};return li}));
-  if(!j.features.length)$('hint').textContent='Endereço não encontrado. Toque no mapa.'}catch(e){$('hint').textContent='Busca indisponível. Verifique a internet.'}},450)}});
+  if(!j.features.length)$('hint').textContent='Endereço não encontrado. Toque no mapa.'}catch(e){if(n===last)backup(i,q)}},450)}});
 $('gps').onclick=()=>{if(!navigator.geolocation){$('hint').textContent='Localização indisponível.';return}navigator.geolocation.getCurrentPosition(p=>setPoint(0,[p.coords.latitude,p.coords.longitude],'Minha localização'),()=>$('hint').textContent='Não consegui sua localização. Digite a partida.')};
 if(window.L){
  map=L.map('map').setView([-6.6069,-39.0619],14);
