@@ -83,7 +83,7 @@ function drop(i){pts[i]=null;marks[i]&&marks[i].remove();route()}
 $('gps').onclick=()=>{if(!navigator.geolocation){$('hint').textContent='Localização indisponível.';return}navigator.geolocation.getCurrentPosition(p=>setPoint(0,[p.coords.latitude,p.coords.longitude],'Minha localização'),()=>$('hint').textContent='Não consegui sua localização. Digite a partida.')};
 if(window.L){
  map=L.map('map').setView([-6.6069,-39.0619],14);
- L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap © CARTO'}).on('tileerror',()=>$('hint').textContent='O mapa não carregou aqui. Abra o arquivo no Chrome com internet.').addTo(map);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).on('tileerror',()=>$('hint').textContent='O mapa não carregou aqui. Abra o arquivo no Chrome com internet.').addTo(map);
  map.on('click',e=>{const i=pts[0]?1:0;if(i&&pts[1])return;setPoint(i,[e.latlng.lat,e.latlng.lng],'Ponto marcado no mapa')});
 }else $('hint').textContent='O mapa não carregou. Verifique a internet.';
 $('reset').onclick=()=>{[0,1].forEach(i=>{$('q'+i).value='';$('s'+i).replaceChildren();drop(i)});$('hint').textContent='Digite o endereço ou toque no mapa.';map&&map.setView([-6.6069,-39.0619],14)};
