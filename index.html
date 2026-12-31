@@ -9,11 +9,12 @@ nav{display:flex}nav button{flex:1;border:0;padding:12px;background:#ddd;font:in
 .cats .on{border-color:#111;background:#ffd21f}
 select,input,.go{width:100%;padding:12px;margin-top:8px;border-radius:10px;border:1px solid #ccc;font:inherit}
 .go{background:#111;color:#fff;border:0;font-weight:700}.price{font-size:32px;font-weight:800;margin:10px 0 0}.hint{color:#666;font-size:13px}[hidden]{display:none!important}
+#call{position:fixed;inset:0;z-index:2000;background:#111;color:#fff;display:flex;flex-direction:column;justify-content:center;padding:24px;text-align:center}#call h2{color:#ffd21f}#call p{white-space:pre-line;font-size:18px}
 .sug{list-style:none;margin:0;padding:0;background:#fff;border-radius:10px}.sug li{margin:0;padding:11px;border-bottom:1px solid #eee}
 li{margin:6px 0}
 </style></head><body>
 <header>CedroGo</header>
-<nav><button id="tP" class="on">Pedir</button><button id="tC">Quero me cadastrar</button></nav>
+<nav><button id="tP" class="on">Pedir</button><button id="tC">Quero me cadastrar</button><button id="tH">Histórico</button></nav>
 <div id="pedir">
 <section>
 <input id="q0" placeholder="Local de partida" autocomplete="off"><ul class="sug" id="s0"></ul>
@@ -31,6 +32,8 @@ li{margin:6px 0}
 <button class="go" id="reset" style="background:#777">Limpar trajeto</button>
 <p id="msg" role="status"></p>
 </section></div>
+<section id="hist" hidden><p class="hint">Solicitações salvas neste aparelho.</p><ul id="hl"></ul></section>
+<div id="call" hidden role="dialog" aria-label="Nova corrida"><h2>Nova corrida (teste)</h2><p id="cd"></p><p id="ct"></p><button class="go" id="yes" style="background:#1b8a3a">Aceitar</button><button class="go" id="no" style="background:#b3261e">Recusar</button></div>
 <section id="cad" hidden>
 <form id="form">
 <input id="nome" placeholder="Seu nome" required>
@@ -98,9 +101,24 @@ if(window.L){
  map.on('click',e=>{const i=pts[0]?1:0;if(i&&pts[1])return;setPoint(i,[e.latlng.lat,e.latlng.lng],'Ponto marcado no mapa')});
 }else $('hint').textContent='O mapa não carregou. Verifique a internet.';
 $('reset').onclick=()=>{[0,1].forEach(i=>{$('q'+i).value='';$('s'+i).replaceChildren();drop(i)});$('hint').textContent='Digite o endereço ou toque no mapa.';map&&map.setView([-6.6069,-39.0619],14)};
-$('ask').onclick=()=>$('msg').textContent=!full()?'Marque a partida e o destino.':`Simulação: pedido de ${cat} registrado, pagamento em ${$('pay').value}. Nenhum motorista é chamado ainda.`;
-function tab(c){$('pedir').hidden=c;$('cad').hidden=!c;$('tC').className=c?'on':'';$('tP').className=c?'':'on';if(!c&&map)map.invalidateSize()}
-$('tP').onclick=()=>tab(false);$('tC').onclick=()=>tab(true);
+let hist=[],timer,left,cur,ac;
+try{hist=JSON.parse(localStorage.getItem('cedrogo_h'))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem('cedrogo_h',JSON.stringify(hist))}catch(e){}};
+function showH(){$('hl').replaceChildren(...(hist.length?hist:[null]).map(h=>{const li=document.createElement('li');li.textContent=h?`${h.quando} · ${h.cat} · ${h.preco} · ${h.de} → ${h.para} · ${h.pay} · ${h.status}`:'Nenhuma solicitação ainda.';return li}))}
+function beep(){try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.3;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.4)}catch(e){}navigator.vibrate&&navigator.vibrate([400,200,400])}
+function end(status){clearInterval(timer);navigator.vibrate&&navigator.vibrate(0);$('call').hidden=true;cur.status=status;save();showH();$('msg').textContent=`Teste: corrida ${status.toLowerCase()}.`}
+$('yes').onclick=()=>end('Aceita');$('no').onclick=()=>end('Recusada');
+$('ask').onclick=()=>{
+ if(!full()){$('msg').textContent='Marque a partida e o destino.';return}
+ cur={quando:new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}),cat:cat==='Frete'?'Frete de '+$('frete').value.toLowerCase():cat,preco:$('price').textContent,de:$('q0').value,para:$('q1').value,pay:$('pay').value,status:'Chamando'};
+ hist.unshift(cur);save();showH();
+ try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ $('cd').textContent=`${cur.cat} · ${cur.preco} · ${cur.pay}\nDe: ${cur.de}\nPara: ${cur.para}`;
+ $('call').hidden=false;left=20;const tick=()=>{$('ct').textContent=`Responda em ${left}s`;beep();if(left--<=0)end('Sem resposta')};tick();timer=setInterval(tick,1000);
+};
+showH();
+function tab(x){for(const [id,sec] of [['tP','pedir'],['tC','cad'],['tH','hist']]){$(sec).hidden=id!==x;$(id).className=id===x?'on':''}if(x==='tP'&&map)map.invalidateSize()}
+for(const id of ['tP','tC','tH'])$(id).onclick=()=>tab(id);
 $('tipo').onchange=()=>$('veic').hidden=$('tipo').value!=='Frete';
 let regs=[];try{regs=JSON.parse(localStorage.getItem('cedrogo'))||[]}catch(e){}
 function show(){$('lista').replaceChildren(...regs.map(r=>{const li=document.createElement('li');li.textContent=r;return li}))}
